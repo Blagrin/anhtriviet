@@ -91,6 +91,8 @@ dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:10px 0 0}dt{c
 {
 const SB_URL='https://eucrawfgojvnlzpnieax.supabase.co',SB_KEY='sb_publishable_CyIHG4BeDE051-ZxM4SAag_h3pBuYk-',DOM='@hv.anhtriviet.vn';
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let REC=/type=recovery/.test(location.hash);sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')REC=true});
+const BASE=()=>location.href.split('#')[0].split('?')[0];
 const $=id=>document.getElementById(id),A=$('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -110,18 +112,19 @@ function vLogin(msg){$('out').hidden=true;A.innerHTML=`<h1>Đăng nhập</h1><p 
 <form id="lf"><label for="lu">${who==='hv'?'Mã học viên':'Email'}</label><input id="lu" autocomplete="username" ${who==='hv'?'placeholder="ATV1xxxx" autocapitalize="characters"':'type="email" placeholder="ten@email.com"'}>
 <label for="lp">Mật khẩu</label><input id="lp" type="password" autocomplete="current-password">
 <p class="err" id="le">${esc(msg||'')}</p><button class="btn pri w" id="lb">Đăng nhập</button></form>
-${who==='nv'?`<p class="mute" style="margin-top:14px">Lần đầu dùng? Nhập email trong hồ sơ nhân viên và mật khẩu mới (ít nhất 8 ký tự), bấm <button type="button" class="back" id="reg">Đăng ký</button>, rồi mở hộp thư bấm link xác nhận.</p>`:`<p class="mute" style="margin-top:14px">Quên mật khẩu? Nhờ giáo viên hoặc văn phòng trung tâm đặt lại.</p>`}</div>`}
+${who==='nv'?`<p class="mute" style="margin-top:14px">Lần đầu dùng? Nhập email trong hồ sơ nhân viên và mật khẩu mới (ít nhất 8 ký tự), bấm <button type="button" class="back" id="reg">Đăng ký</button>, rồi mở hộp thư bấm link xác nhận.</p><p class="mute">Quên mật khẩu? Nhập email rồi bấm <button type="button" class="back" id="fgt">Gửi link đặt lại mật khẩu</button>.</p>`:`<p class="mute" style="margin-top:14px">Quên mật khẩu? Nhờ giáo viên hoặc văn phòng trung tâm đặt lại.</p>`}</div>`}
 async function doLogin(e){e.preventDefault();const u=$('lu').value.trim(),p=$('lp').value;if(!u||!p){$('le').textContent='Nhập đủ thông tin.';return}
   let email=u;if(who==='hv'){const c=u.toUpperCase().replace(/\s/g,'');if(!/^ATV[12]\d{4}$/.test(c)){$('le').textContent='Mã học viên có dạng ATV1xxxx hoặc ATV2xxxx.';return}email=c.toLowerCase()+DOM}
   $('lb').disabled=true;try{localStorage.removeItem('atv-tok')}catch(_){}const {error}=await sb.auth.signInWithPassword({email,password:p});$('lb').disabled=false;if(error){$('le').textContent=ERR(error);return}boot()}
+async function doFgt(){const u=$('lu').value.trim();if(!/.+@.+\..+/.test(u)){$('le').textContent='Nhập email của bạn trước.';return}const {error}=await sb.auth.resetPasswordForEmail(u,{redirectTo:BASE()});$('le').textContent=error?ERR(error):'Đã gửi link đặt lại mật khẩu tới '+u+' (xem cả mục Spam). Bấm link đó để đặt mật khẩu mới.'}
 async function doReg(){const u=$('lu').value.trim(),p=$('lp').value;if(!/.+@.+\..+/.test(u)){$('le').textContent='Nhập email thật để đăng ký.';return}if(p.length<8){$('le').textContent='Mật khẩu cần ít nhất 8 ký tự.';return}
   const {data,error}=await sb.auth.signUp({email:u,password:p,options:{emailRedirectTo:location.href.split('#')[0].split('?')[0]}});if(error){$('le').textContent=ERR(error);return}if(data?.session){boot();return}$('le').textContent='Đã đăng ký. Mở hộp thư '+u+' (xem cả mục Spam), bấm link xác nhận rồi quay lại đăng nhập.'}
 
 /* ---------- đổi mật khẩu ---------- */
-function vPw(force){A.innerHTML=`<h1>${force?'Đổi mật khẩu lần đầu':'Đổi mật khẩu'}</h1><p class="mute">${force?'Vì an toàn, bạn cần đặt mật khẩu mới trước khi dùng. ':''}Mật khẩu ít nhất 8 ký tự.</p>
+function vPw(force){A.innerHTML=`<h1>${REC?'Đặt mật khẩu mới':force?'Đổi mật khẩu lần đầu':'Đổi mật khẩu'}</h1><p class="mute">${force?'Vì an toàn, bạn cần đặt mật khẩu mới trước khi dùng. ':''}Mật khẩu ít nhất 8 ký tự.</p>
 <div class="card"><form id="pf"><label for="p1">Mật khẩu mới</label><input id="p1" type="password" autocomplete="new-password"><label for="p2">Nhập lại</label><input id="p2" type="password" autocomplete="new-password"><p class="err" id="pe"></p><button class="btn pri w" id="pb">Lưu mật khẩu</button>${force?'':'<button type="button" class="btn w" style="margin-top:8px" data-go="list">Huỷ</button>'}</form></div>`}
 async function doPw(e){e.preventDefault();const a=$('p1').value,b=$('p2').value;if(a.length<8){$('pe').textContent='Cần ít nhất 8 ký tự.';return}if(a!==b){$('pe').textContent='Hai mật khẩu chưa khớp.';return}if(/^\d+$/.test(a)&&a.length<10){$('pe').textContent='Mật khẩu chỉ gồm số thì cần ít nhất 10 số, hoặc thêm chữ.';return}
-  $('pb').disabled=true;const {error}=await sb.auth.updateUser({password:a});if(error){$('pb').disabled=false;$('pe').textContent=ERR(error);return}await sb.rpc('pw_changed');S.prof.must_change=false;toast('Đã đổi mật khẩu');S.view='list';render()}
+  $('pb').disabled=true;const {error}=await sb.auth.updateUser({password:a});if(error){$('pb').disabled=false;$('pe').textContent=ERR(error);return}await sb.rpc('pw_changed');S.prof.must_change=false;if(REC){REC=false;try{history.replaceState(null,'',BASE())}catch(_){}}toast('Đã đổi mật khẩu');S.view='list';render()}
 
 /* ---------- học viên & phụ huynh ---------- */
 const WD=['CN','T2','T3','T4','T5','T6','T7'];const wdOf=s=>WD[new Date(s+'T00:00:00').getDay()];
@@ -225,9 +228,9 @@ async function boot(){let tk=new URLSearchParams(location.search).get('t');try{i
   const {data:p,error}=await sb.from('profiles').select('*').eq('id',S.me.id).maybeSingle();if(error){A.innerHTML=`<div class="card"><p class="err">${esc(ERR(error))}</p></div>`;return}
   S.prof=p||{role:'student'};$('out').hidden=false;if(S.prof.role==='student'&&S.prof.sid){try{await loadStu()}catch(e){A.innerHTML=`<div class="card"><p class="err">${esc(ERR(e))}</p></div>`;return}}S.view='list';render()}
 function vNoRole(){A.innerHTML=`<div class="card"><b>Tài khoản chưa có quyền nhân viên</b><p class="mute">Email ${esc(S.me.email||'')} chưa có trong danh sách nhân viên của trung tâm. Nhờ quản lý thêm email này vào hồ sơ nhân viên trong app rồi xuất gói đồng bộ lên trang, sau đó đăng nhập lại.</p></div>`}
-function render(){if(!S.me)return vLogin();if(!S.me.tok&&S.prof.role!=='staff'&&!S.prof.sid)return vNoRole();if(S.prof.must_change&&S.prof.role==='student')return vPw(true);if(S.view==='pw')return vPw(false);return S.prof.role==='staff'?vStaff():vStu()}
+function render(){if(!S.me)return vLogin();if(REC&&!S.me.tok)return vPw(true);if(!S.me.tok&&S.prof.role!=='staff'&&!S.prof.sid)return vNoRole();if(S.prof.must_change&&S.prof.role==='student')return vPw(true);if(S.view==='pw')return vPw(false);return S.prof.role==='staff'?vStaff():vStu()}
 document.addEventListener('click',async e=>{const b=e.target.closest('button,[data-a]');if(!b)return;const d=b.dataset;
-  if(d.who){who=d.who;vLogin()}else if(b.id==='reg')doReg();else if(b.id==='out'){await sb.auth.signOut();S={...S,me:null,prof:null,imgs:[],fresh:null,log:[]};vLogin()}
+  if(d.who){who=d.who;vLogin()}else if(b.id==='reg')doReg();else if(b.id==='fgt')doFgt();else if(b.id==='out'){await sb.auth.signOut();S={...S,me:null,prof:null,imgs:[],fresh:null,log:[]};vLogin()}
   else if(d.go){if(d.go==='list'&&S.view==='a')S.ptab='hw';S.view=d.go;S.imgs=[];render()}else if(d.a){S.aid=d.a;S.view='a';S.imgs=[];render()}else if(d.x!=null){S.imgs.splice(+d.x,1);const v=$('ans').value;await vAsg();$('ans').value=v}
   else if(d.pt){S.ptab=d.pt;S.view='list';vStu();scrollTo(0,0)}else if(b.id==='lvo')lvDlg();else if(b.id==='lvx')$('lvm').remove();else if(b.id==='lvs')lvSend();else if(d.lvdel)lvDel(d.lvdel);else if(b.id==='inst'){S.inst=false;if(S.bip){S.bip.prompt();S.bip=null}vStu()}else if(b.id==='instx'){S.inst=false;S.ios=false;try{localStorage.setItem('atv-inst-x','1')}catch(_){}vStu()}
   else if(b.id==='sub')doSub();else if(d.tab){S.tab=d.tab;vStaff()}else if(b.id==='exp')doExp();else if(b.id==='prn')window.print()});
